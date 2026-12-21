@@ -329,7 +329,7 @@ impl PlatformTextSystem for CosmicTextSystem {
     }
 
     fn glyph_raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
-        let face = self.0.read().glyph_face(params.font_id);
+        let face = self.0.read().glyph_face(params);
         self.1.lock().raster_bounds(&face, params)
     }
 
@@ -338,7 +338,7 @@ impl PlatformTextSystem for CosmicTextSystem {
         params: &RenderGlyphParams,
         raster_bounds: Bounds<DevicePixels>,
     ) -> Result<(Size<DevicePixels>, Vec<u8>)> {
-        let face = self.0.read().glyph_face(params.font_id);
+        let face = self.0.read().glyph_face(params);
         self.1.lock().rasterize(&face, params, raster_bounds)
     }
 
@@ -740,17 +740,20 @@ impl CosmicTextSystemState {
         }
     }
 
-    fn glyph_face(&self, font_id: FontId) -> GlyphFace {
-        let loaded = self.loaded_font(font_id);
+    fn glyph_face(&self, params: &RenderGlyphParams) -> GlyphFace {
+        let loaded = self.loaded_font(params.font_id);
         GlyphFace {
             font: Arc::clone(&loaded.font),
-            index: self
-                .font_system
-                .db()
-                .face(loaded.font.id())
-                .map(|face| face.index),
+            emoji_index: if params.is_emoji {
+                self.font_system
+                    .db()
+                    .face(loaded.font.id())
+                    .map(|face| face.index)
+            } else {
+                None
+            },
             coords: loaded.coords.clone(),
-            slanted: self.synthetic_italic.is_twin(font_id),
+            slanted: self.synthetic_italic.is_twin(params.font_id),
         }
     }
 
