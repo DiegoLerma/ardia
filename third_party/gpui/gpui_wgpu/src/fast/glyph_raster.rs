@@ -18,7 +18,7 @@ const MAX_PENDING_IMAGE_BYTES: usize = 1024 * 1024;
 
 pub(crate) struct GlyphFace {
     pub(crate) font: Arc<Font>,
-    pub(crate) index: Option<u32>,
+    pub(crate) emoji_index: Option<u32>,
     pub(crate) coords: SmallVec<[i16; 2]>,
     pub(crate) slanted: bool,
 }
@@ -83,10 +83,9 @@ impl GlyphRasterizer {
     }
 
     fn render(&mut self, face: &GlyphFace, params: &RenderGlyphParams) -> Result<Image> {
-        if params.is_emoji
-            && let Some(image) = face
-                .index
-                .and_then(|index| super::colr_v1::for_params(&face.font, index, params))
+        if let Some(image) = face
+            .emoji_index
+            .and_then(|index| super::colr_v1::for_params(&face.font, index, params))
         {
             return Ok(image);
         }
