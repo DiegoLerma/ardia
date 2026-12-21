@@ -144,7 +144,7 @@ mod tests {
     use std::{borrow::Cow, sync::mpsc, thread, time::Duration};
 
     const PLEX: &[u8] =
-        include_bytes!("../../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf");
+        include_bytes!("../../../gpui/resources/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf");
 
     fn glyph() -> Result<(CosmicTextSystem, RenderGlyphParams)> {
         let system = CosmicTextSystem::new_without_system_fonts("IBM Plex Sans");
