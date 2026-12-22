@@ -2255,12 +2255,17 @@ Linux reads calendars from Evolution Data Server, which GNOME Online Accounts, G
   - Off-the-record profiles and background instances are `unavailable` without asking.
   - There is no test grant.
   - Unlock, reveal and edit share Chrome's five-minute grant. Export and card numbers prompt every time.
-  - A newer request cancels the older one.
+  - A newer request cancels the older one, its login-password dialog included.
+  - A pending request holds a `ScopedProfileKeepAlive` until it's answered. In the GPUI app the profile's last Chromium
+    window can be uBlock Origin's hidden page, which closes 10 s after its last use, and Chromium then unloads the profile
+    and every request on it (#13236). The origin is `kChromeViewsDelegate`: `kBrowserWindow` would clear the hold a profile
+    without a window has, so the profile would unload as soon as it answered.
   - `ProbeReauth()` reports why authentication is unavailable without prompting: `notPermitted`, `policyMissing`,
     `noPolkit` or `background`.
   - Showing, copying or saving the sync recovery phrase asks through the same reauth, login-password fallback included:
     the app calls `ac_sync_owner_confirm` (`ac_sync_owner.cc`) for the last active profile, with no grant window
-    of its own (the app keeps a 60 s one). Only an engine without that service makes the app ask polkit itself.
+    of its own (the app keeps a 60 s one). A profile the engine has unloaded is loaded again first
+    (`with_service_profile`). Only an engine without that service makes the app ask polkit itself.
 - **Login password when polkit can't ask.** Where `dev.ardia.linux.reauthenticate` isn't installed (an AppImage, an
   extracted tarball) or polkit isn't running, reauth asks for the login password instead (from #1998): a native
   window-modal dialog over the profile's last active window (`ac_linux_password_prompt.cc`) whose password goes to
@@ -2293,6 +2298,10 @@ Linux reads calendars from Evolution Data Server, which GNOME Online Accounts, G
   - `scripts/linux/reauth-check.mjs` drives this dialog in CI's tarball and AppImage under the GPUI app
     ([linux-ci.md](linux-ci.md) › Reauth check). No check scans the browser's memory for copies of a typed password:
     `password-heap-check.mjs` drove the engine-hosted shell and was retired with it in #6112.
+  - `PromptTurn` and `PendingPrompts` (`ac_linux_password_turn.h`) decide what each event does, and
+    `password_turn_test.cc` walks every order of them. A wrong password only ever asks again. Cancel and closing the dialog
+    are `cancelled`; a missing helper, one that fails or passes its deadline, or a dialog that can't open is `unavailable`.
+    A reply for an earlier attempt or request is ignored.
   - Wrong passwords back off 2 s, 5 s, 30 s, then 60 s. The grant window and supersession are polkit's.
   - `ProbeReauth` reports such a system as available (`loginPassword`), and `reauth.requested` says which method ran.
 - **Secret routes.**
@@ -2832,9 +2841,10 @@ prerequisite for naming the Linux executable `ardia`.
 - **Who the running Ardia lets in.** It admits a launch-only peer (`open_url`, `open_urls`, `open_window` and
   `open_queued` only, without program control) whose executable is its own, or is `ardia` or `chrome` in the folder its own executable was
   installed in (`launched_from_own_install`), even after a package update deleted its own binary and `/proc/self/exe`
-  ends in ` (deleted)`, and across the rename from `chrome` to `ardia`. An AppImage (a new mount path for each run) and a
-  Flatpak launch (pid 0 across pid namespaces, so no peer token) aren't admitted, so those fall-backs are refused;
-  their launches still reach a running Ardia through the singleton. With consent, `control_launch_only_admissions`
+  ends in ` (deleted)`, and across the rename from `chrome` to `ardia`. Each AppImage launch can have a different mount or extraction directory.
+  For two AppImage browser paths, the verified peer executable digest must match the running browser's
+  `/proc/self/exe` digest and the peer must still be alive. This lets the second launch open links even with program
+  control off. A Flatpak launch across pid namespaces has no peer token and still needs the singleton. With consent, `control_launch_only_admissions`
   counts the launch-only peers let in and `control_linux_peer_refusals` the Linux peers turned away (unidentified, or
   with program control off), so how often the fall-back runs is known.
 - **Waiting.** After the release, one absolute 15-second deadline covers connecting, writing and the whole reply,
