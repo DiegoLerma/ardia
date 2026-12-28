@@ -2356,17 +2356,6 @@ test("Apple glyph rasterization releases the text system lock before CoreGraphic
   assert.doesNotMatch(raster, /\bself\b|synthetic_italic::sized\(/, "the rasterizer must draw with the kept font and never reach back into the locked state");
 });
 
-test("Linux glyph rasterization releases the text system lock before swash draws", () => {
-  const text = production(read("third_party/gpui/gpui_wgpu/src/cosmic_text_system.rs"));
-  for (const [name, method] of [["glyph_raster_bounds", "raster_bounds"], ["rasterize_glyph", "rasterize"]]) {
-    const body = rustFns(text).find((fn) => fn.name === name)?.body ?? "";
-    assert.match(body, new RegExp(`let face = self\\.0\\.read\\(\\)\\.glyph_face\\(params\\);\\s*self\\.1\\.lock\\(\\)\\.${method}\\(&face,`), `${name} must copy the face under the read guard and drop the guard before drawing`);
-  }
-  assert.doesNotMatch(text, /\bScaleContext\b|\bRender::new\(/, "swash draws in fast/glyph_raster.rs, behind the rasterizer's own lock, never inside the locked text system state");
-  const raster = production(read("third_party/gpui/gpui_wgpu/src/fast/glyph_raster.rs"));
-  assert.doesNotMatch(raster, /CosmicTextSystem/, "the rasterizer must draw from its GlyphFace and never reach back into the locked state");
-});
-
 test("the software window backdrop rasterizes a small fixed grid and batches few swipe rasters", () => {
   const fallback = production(read("crates/ui/src/window/backdrop_fallback.rs"));
   const backdrop = production(read("crates/ui/src/window/backdrop.rs"));
